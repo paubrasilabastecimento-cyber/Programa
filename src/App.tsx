@@ -351,7 +351,12 @@ export default function App() {
   return (
     <main className="flex min-h-dvh justify-center bg-[#f4f6fb] px-2 pt-2.5 pb-[max(2rem,env(safe-area-inset-bottom))] text-[#14203a] sm:px-4 sm:py-4">
       <div className="w-full self-start rounded-[14px] bg-[#eef2f9] p-1.5 shadow-[0_6px_24px_rgba(20,40,90,0.10)] sm:rounded-[18px] sm:p-2.5">
-        <header className="flex items-center rounded-[10px] bg-[#0b3d7a] px-4 py-3.5 text-white sm:rounded-[12px] sm:px-6 sm:py-[18px]">
+        <header className="flex items-center gap-3.5 rounded-[10px] bg-[#0b3d7a] px-3.5 py-3 text-white sm:gap-5 sm:rounded-[12px] sm:px-6 sm:py-[16px]">
+          <img
+            src="./assets/logo_pau_brasil.png"
+            alt="Logo Pau Brasil Distribuidora Ambev"
+            className="h-12 w-auto shrink-0 object-contain sm:h-[60px]"
+          />
           <div className="min-w-0">
             <p className="m-0 text-[11.5px] font-semibold tracking-[0.02em] text-white/85 sm:text-[12px]">
               Pau Brasil Brejo <span aria-hidden="true">·</span> Programa 5S
