@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comprovação de Limpeza do Veículo</title>
+<style>
+  :root {
+    --navy: #0b3d7a;
+    --blue: #0a4fa8;
+    --text: #14203a;
+    --border: #cfd8e6;
+    --muted: #6b7a90;
+    --bg: #eef2f9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #f4f6fb;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .wrapper {
+    width: 100%;
+    max-width: 700px;
+    background: var(--bg);
+    border-radius: 18px;
+    padding: 8px;
+    box-shadow: 0 6px 24px rgba(20, 40, 90, .10);
+    align-self: flex-start;
+  }
+  header {
+    background: var(--navy);
+    color: #fff;
+    border-radius: 12px;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+  header svg { width: 64px; height: 64px; flex-shrink: 0; }
+  header .divider { width: 2px; align-self: stretch; background: rgba(255,255,255,.7); }
+  header h1 { margin: 0; font-size: 22px; font-weight: 700; }
+  header p { margin: 4px 0 0; font-size: 13.5px; opacity: .9; }
+
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    margin-top: 12px;
+    padding: 18px 18px 20px;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  label.lbl, .lbl {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 700; font-size: 14px; margin-bottom: 8px;
+  }
+  .req { color: #e0262d; }
+  select, input[type="text"] {
+    width: 100%;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14.5px;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+    font-family: inherit;
+  }
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2314203a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+  }
+  select:focus, input[type="text"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(10,79,168,.15); }
+  input::placeholder { color: #8a96a8; }
+
+  .uploads { margin-top: 22px; }
+  .lbl svg { width: 26px; height: 26px; flex-shrink: 0; }
+  .drop {
+    position: relative;
+    height: 170px;
+    border: 2px dashed #c9d2e0;
+    border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    background: #fff;
+    overflow: hidden;
+    transition: border-color .2s, background .2s;
+  }
+  .drop:hover, .drop.over { border-color: var(--blue); background: #f5f9ff; }
+  .drop svg.cam { width: 44px; height: 44px; margin-bottom: 14px; }
+  .drop .main { font-size: 13.5px; color: #2a3a55; }
+  .drop .sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .drop input { display: none; }
+  .drop img.preview {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none;
+  }
+  .drop.has img.preview { display: block; }
+  .drop .remove {
+    position: absolute; top: 8px; right: 8px; display: none;
+    width: 28px; height: 28px; border: 0; border-radius: 50%;
+    background: rgba(0,0,0,.65); color: #fff; font-size: 16px; cursor: pointer;
+  }
+  .drop.has .remove { display: block; }
+  .drop.has { border-style: solid; border-color: #2e9e5b; }
+  .err { color: #e0262d; font-size: 12.5px; margin-top: 6px; min-height: 16px; }
+
+  button.submit {
+    margin-top: 22px;
+    width: 100%;
+    height: 48px;
+    background: var(--blue);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .2s;
+  }
+  button.submit:hover { background: #083f86; }
+  button.submit svg { width: 22px; height: 22px; }
+  .success {
+    display: none; margin-top: 14px; padding: 12px 14px;
+    background: #e6f6ec; color: #1d6b3c; border-radius: 8px; font-size: 14px; font-weight: 600;
+  }
+  .footer-space { height: 28px; }
+
+  @media (max-width: 600px) {
+    .row { grid-template-columns: 1fr; }
+    header { padding: 14px; gap: 14px; }
+    header svg { width: 48px; height: 48px; }
+    header h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <header>
+    <svg viewBox="0 0 64 64" fill="none">
+      <path d="M12 38l5-14c1-3 3-5 7-5h16c4 0 6 2 7 5l5 14" stroke="#fff" stroke-width="0" fill="#fff"/>
+      <path d="M14 36l4.5-12c.8-2.4 2.6-3.5 5.5-3.5h16c2.900 0 4.700 1.100 5.500 3.500L50 36z" fill="#fff"/>
+      <rect x="8" y="34" width="48" height="16" rx="5" fill="#fff"/>
+      <path d="M20 26h24l2.500 7h-29z" fill="#0b3d7a"/>
+      <circle cx="18" cy="42" r="3" fill="#0b3d7a"/>
+      <circle cx="46" cy="42" r="3" fill="#0b3d7a"/>
+      <rect x="12" y="50" width="9" height="6" rx="2" fill="#fff"/>
+      <rect x="43" y="50" width="9" height="6" rx="2" fill="#fff"/>
+      <path d="M52 8l1.800 4.200L58 14l-4.200 1.800L52 20l-1.800-4.200L46 14l4.200-1.800z" fill="#fff"/>
+      <path d="M44 5l1 2.300L47.300 8.300 45 9.300 44 11.600 43 9.300 40.700 8.300 43 7.300z" fill="#fff"/>
+    </svg>
+    <div class="divider"></div>
+    <div>
+      <h1>Comprovação de Limpeza do Veículo</h1>
+      <p>Preencha as informações e anexe as fotos solicitadas</p>
+    </div>
+  </header>
+
+  <form class="card" id="form" novalidate>
+    <div class="row">
+      <div>
+        <label class="lbl" for="placa">Placa do Veículo <span class="req">*</span></label>
+        <select id="placa" required>
+          <option value="">Selecione a placa</option>
+          <option>ABC-1D23</option>
+          <option>DEF-4G56</option>
+          <option>GHI-7J89</option>
+        </select>
+        <div class="err" data-for="placa"></div>
+      </div>
+      <div>
+        <label class="lbl" for="nome">Seu Nome <span class="req">*</span></label>
+        <input type="text" id="nome" placeholder="Digite seu nome" required>
+        <div class="err" data-for="nome"></div>
+      </div>
+    </div>
+
+    <div class="row uploads">
+      <div>
+        <div class="lbl">
+          <svg viewBox="0 0 32 32" fill="#1a56b8"><path d="M6 14l2.200-6c.600-1.600 1.800-2.500 3.600-2.500h8.400c1.800 0 3 .9 3.600 2.500L26 14c1.700.4 3 1.900 3 3.700V23a2 2 0 0 1-2 2h-1.500v1.500a1.500 1.500 0 0 1-1.500 1.500h-2a1.500 1.500 0 0 1-1.500-1.500V25h-8v1.500A1.500 1.500 0 0 1 10.500 28h-2A1.500 1.500 0 0 1 7 26.500V25H5.500a2 2 0 0 1-2-2v-5.300C3.500 15.900 4.800 14.400 6 14zm4-.5h12l-1.400-4c-.2-.6-.6-.9-1.300-.9h-6.600c-.7 0-1.100.3-1.300.9zM9 20.500a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600zm14 0a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600z"/></svg>
+          Foto do Veículo Completo (Lavado) <span class="req">*</span>
+        </div>
+        <div class="drop" data-id="foto1">
+          <img class="preview" alt="Pré-visualização">
+          <button type="button" class="remove" title="Remover">×</button>
+          <svg class="cam" viewBox="0 0 48 48"><path fill="#8591a5" d="M17 8l-2.500 4H8a4 4 0 0 0-4 4v22a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4V16a4 4 0 0 0-4-4h-6.500L31 8z"/><circle cx="24" cy="26" r="8.500" fill="#fff"/><circle cx="24" cy="26" r="5.500" fill="#8591a5"/><circle cx="38" cy="18" r="1.800" fill="#fff"/></svg>
+          <div class="main">Clique para adicionar uma foto</div>
+          <div class="sub">ou arraste o arquivo aqui</div>
+          <input type="file" accept="image/*">
+        </div>
+        <div class="err" data-for="foto1"></div>
+      </div>
+
+      <div>
+        <div class="lbl">
+          <svg viewBox="0 0 32 32" fill="#1a56b8"><path d="M13 3a4 4 0 0 1 4 4v1.500a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4zm-4.500 9h5c1.900 0 3.500 1.600 3.500 3.500V19h5.500c1.400 0 2.500 1.100 2.500 2.500V24c0 1.100-.9 2-2 2h-.5v2h-3v-2H12v2H9v-2.100C7 25.500 6 24 6 22v-6.500C6 13.600 7 12 8.500 12z"/></svg>
+          Foto do Interior do Veículo (Limpo) <span class="req">*</span>
+        </div>
+        <div class="drop" data-id="foto2">
+          <img class="preview" alt="Pré-visualização">
+          <button type="button" class="remove" title="Remover">×</button>
+          <svg class="cam" viewBox="0 0 48 48"><path fill="#8591a5" d="M17 8l-2.500 4H8a4 4 0 0 0-4 4v22a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4V16a4 4 0 0 0-4-4h-6.500L31 8z"/><circle cx="24" cy="26" r="8.500" fill="#fff"/><circle cx="24" cy="26" r="5.500" fill="#8591a5"/><circle cx="38" cy="18" r="1.800" fill="#fff"/></svg>
+          <div class="main">Clique para adicionar uma foto</div>
+          <div class="sub">ou arraste o arquivo aqui</div>
+          <input type="file" accept="image/*">
+        </div>
+        <div class="err" data-for="foto2"></div>
+      </div>
+    </div>
+
+    <button type="submit" class="submit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.500l5 5L20 6.500"/></svg>
+      Enviar Comprovação
+    </button>
+    <div class="success" id="ok">✔ Comprovação enviada com sucesso!</div>
+  </form>
+  <div class="footer-space"></div>
+</div>
+
+<script>
+  const files = {};
+
+  document.querySelectorAll('.drop').forEach(drop => {
+    const id = drop.dataset.id;
+    const input = drop.querySelector('input');
+    const img = drop.querySelector('.preview');
+
+    function setFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      files[id] = file;
+      img.src = URL.createObjectURL(file);
+      drop.classList.add('has');
+      setErr(id, '');
+    }
+
+    drop.addEventListener('click', e => {
+      if (e.target.classList.contains('remove')) return;
+      input.click();
+    });
+    input.addEventListener('change', () => setFile(input.files[0]));
+    drop.querySelector('.remove').addEventListener('click', () => {
+      delete files[id];
+      input.value = '';
+      img.removeAttribute('src');
+      drop.classList.remove('has');
+    });
+    ['dragenter', 'dragover'].forEach(ev =>
+      drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(ev =>
+      drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', e => setFile(e.dataTransfer.files[0]));
+  });
+
+  function setErr(id, msg) {
+    const el = document.querySelector('.err[data-for="' + id + '"]');
+    if (el) el.textContent = msg;
+  }
+
+  document.getElementById('form').addEventListener('submit', e => {
+    e.preventDefault();
+    document.getElementById('ok').style.display = 'none';
+    let valid = true;
+
+    if (!document.getElementById('placa').value) { setErr('placa', 'Selecione a placa.'); valid = false; } else setErr('placa', '');
+    if (!document.getElementById('nome').value.trim()) { setErr('nome', 'Informe seu nome.'); valid = false; } else setErr('nome', '');
+    if (!files.foto1) { setErr('foto1', 'Adicione a foto do veículo.'); valid = false; }
+    if (!files.foto2) { setErr('foto2', 'Adicione a foto do interior.'); valid = false; }
+    if (!valid) return;
+
+    // Aqui você pode enviar os dados para o seu servidor:
+    // const fd = new FormData();
+    // fd.append('placa', placa.value); fd.append('nome', nome.value);
+    // fd.append('foto1', files.foto1); fd.append('foto2', files.foto2);
+    // fetch('/sua-api', { method: 'POST', body: fd });
+
+    document.getElementById('ok').style.display = 'block';
+  });
+</script>
+</body>
+</html>

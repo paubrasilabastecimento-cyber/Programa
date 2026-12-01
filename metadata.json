@@ -1,0 +1,6 @@
+{
+  "name": "Comprovação de Limpeza do Veículo",
+  "description": "Formulário para registro e comprovação de limpeza externa e interna de veículos com envio de fotos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
