@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "CleaningSubmission": {
+      "title": "CleaningSubmission",
+      "description": "Registro de comprovação de limpeza 5S enviado pelo motorista",
+      "type": "object",
+      "properties": {
+        "placa": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9\\-]{7,10}$",
+          "description": "Placa do veículo em letras maiúsculas e números"
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nome abreviado do motorista"
+        },
+        "exteriorCount": {
+          "type": "integer",
+          "description": "Quantidade de fotos externas enviadas (0 ou 1)"
+        },
+        "interiorCount": {
+          "type": "integer",
+          "description": "Quantidade de fotos internas enviadas (0 ou 1)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor no momento do registro"
+        }
+      },
+      "required": [
+        "placa",
+        "nome",
+        "exteriorCount",
+        "interiorCount",
+        "createdAt"
+      ]
+    },
+    "FleetPlate": {
+      "title": "FleetPlate",
+      "description": "Placa de veículo cadastrada na frota da Pau Brasil Brejo",
+      "type": "object",
+      "properties": {
+        "placa": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9\\-]{7,10}$",
+          "description": "Código da placa do veículo"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor no momento do cadastro"
+        }
+      },
+      "required": ["placa", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/CleaningSubmission"
+      },
+      "description": "Coleção de comprovações de limpeza enviadas pelos motoristas"
+    },
+    "/plates/{plateId}": {
+      "schema": {
+        "$ref": "#/entities/FleetPlate"
+      },
+      "description": "Coleção de placas ativas da frota exibidas no formulário"
+    }
+  }
+}

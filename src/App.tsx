@@ -1,5 +1,19 @@
-import {useEffect, useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {LogOut} from 'lucide-react';
+import {
+  Timestamp,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  writeBatch,
+} from 'firebase/firestore';
 import {
   CarExteriorIcon,
   CarInteriorIcon,
@@ -10,6 +24,7 @@ import {PhotoDropzone} from './components/PhotoDropzone';
 import {DriverRanking} from './components/DriverRanking';
 import {ManagerDashboard} from './components/ManagerDashboard';
 import {LoginScreen} from './components/LoginScreen';
+import {db, handleFirestoreError, OperationType} from './firebase';
 import {type AuthSession} from './utils/auth';
 import {DRIVERS} from './data/drivers';
 import {
@@ -37,8 +52,8 @@ const DEFAULT_PLACAS = [
   'TOZ8B20',
   'TOZ8B50',
 ] as const;
-const STORAGE_KEY = 'limpeza_veiculo_registros_v1';
-const PLACAS_STORAGE_KEY = 'limpeza_veiculo_placas_v2';
+
+const PLATE_REGEX = /^[A-Z0-9-]{7,10}$/;
 
 type ActiveTab = 'dashboard' | 'form' | 'ranking';
 
@@ -56,49 +71,12 @@ interface SubmittedEntry {
   timestamp: string;
 }
 
-function loadStoredSubmissions(): CleaningSubmission[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is CleaningSubmission =>
-        Boolean(item) &&
-        typeof item.id === 'string' &&
-        typeof item.placa === 'string' &&
-        typeof item.nome === 'string' &&
-        typeof item.exteriorCount === 'number' &&
-        typeof item.interiorCount === 'number' &&
-        typeof item.createdAt === 'string',
-    );
-  } catch {
-    return [];
-  }
-}
-
-function loadStoredPlacas(): string[] {
-  try {
-    const raw = localStorage.getItem(PLACAS_STORAGE_KEY);
-    if (!raw) return [...DEFAULT_PLACAS];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return [...DEFAULT_PLACAS];
-    }
-    const valid = parsed.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
-    return valid.length > 0 ? valid : [...DEFAULT_PLACAS];
-  } catch {
-    return [...DEFAULT_PLACAS];
-  }
-}
-
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('form');
-  const [submissions, setSubmissions] = useState<CleaningSubmission[]>(() =>
-    loadStoredSubmissions(),
-  );
-  const [placas, setPlacas] = useState<string[]>(() => loadStoredPlacas());
+  const [submissions, setSubmissions] = useState<CleaningSubmission[]>([]);
+  const [placas, setPlacas] = useState<string[]>(() => [...DEFAULT_PLACAS]);
+  const seededPlatesRef = useRef(false);
   const [showPlatesManager, setShowPlatesManager] = useState(false);
   const [newPlaca, setNewPlaca] = useState('');
   const [placaError, setPlacaError] = useState('');
@@ -108,23 +86,102 @@ export default function App() {
   const [foto1, setFoto1] = useState<File | null>(null);
   const [foto2, setFoto2] = useState<File | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<SubmittedEntry | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(submissions));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [submissions]);
+    const submissionsQuery = query(
+      collection(db, 'submissions'),
+      orderBy('createdAt', 'desc'),
+      limit(500),
+    );
+
+    const unsubscribe = onSnapshot(
+      submissionsQuery,
+      (snapshot) => {
+        const items: CleaningSubmission[] = snapshot.docs
+          .map((docSnap) => {
+            const data = docSnap.data();
+            const rawCreatedAt = data.createdAt;
+            const createdAt =
+              rawCreatedAt instanceof Timestamp
+                ? rawCreatedAt.toDate().toISOString()
+                : typeof rawCreatedAt === 'string' && rawCreatedAt
+                  ? rawCreatedAt
+                  : new Date().toISOString();
+
+            return {
+              id: docSnap.id,
+              placa: typeof data.placa === 'string' ? data.placa : '',
+              nome: typeof data.nome === 'string' ? data.nome : '',
+              exteriorCount:
+                typeof data.exteriorCount === 'number' ? data.exteriorCount : 0,
+              interiorCount:
+                typeof data.interiorCount === 'number' ? data.interiorCount : 0,
+              createdAt,
+            };
+          })
+          .filter((item) => item.placa.length > 0 && item.nome.length > 0);
+
+        setSubmissions(items);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'submissions');
+      },
+    );
+
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(PLACAS_STORAGE_KEY, JSON.stringify(placas));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [placas]);
+    const platesQuery = query(
+      collection(db, 'plates'),
+      orderBy('placa', 'asc'),
+      limit(200),
+    );
+
+    const unsubscribe = onSnapshot(
+      platesQuery,
+      (snapshot) => {
+        if (
+          snapshot.empty &&
+          !snapshot.metadata.fromCache &&
+          !seededPlatesRef.current
+        ) {
+          seededPlatesRef.current = true;
+          const batch = writeBatch(db);
+          for (const plateCode of DEFAULT_PLACAS) {
+            batch.set(doc(db, 'plates', plateCode), {
+              placa: plateCode,
+              createdAt: serverTimestamp(),
+            });
+          }
+          batch.commit().catch((error) => {
+            handleFirestoreError(error, OperationType.WRITE, 'plates');
+          });
+          return;
+        }
+
+        if (!snapshot.empty) {
+          const nextPlates = snapshot.docs
+            .map((docSnap) => {
+              const data = docSnap.data();
+              return typeof data.placa === 'string' ? data.placa : docSnap.id;
+            })
+            .filter((item) => item.length > 0);
+
+          if (nextPlates.length > 0) {
+            setPlacas(nextPlates);
+          }
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'plates');
+      },
+    );
+
+    return () => unsubscribe();
+  }, []);
 
   const driversCount = buildDriverRanking(submissions).length;
   const isAdmin = session?.role === 'admin';
@@ -152,13 +209,21 @@ export default function App() {
     setPlacaError('');
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitted(null);
 
+    const cleanPlaca = placa.trim().toUpperCase();
+    const cleanNome = nome.trim();
+
     const nextErrors: FormErrors = {};
-    if (!placa) nextErrors.placa = 'Selecione a placa.';
-    if (!nome.trim()) nextErrors.nome = 'Selecione seu nome.';
+    if (!cleanPlaca || !PLATE_REGEX.test(cleanPlaca)) {
+      nextErrors.placa = 'Selecione a placa.';
+    }
+    if (cleanNome.length < 2 || cleanNome.length > 100) {
+      nextErrors.nome = 'Selecione seu nome.';
+    }
     if (!foto1) nextErrors.foto1 = 'Adicione a foto do veículo.';
     if (!foto2) nextErrors.foto2 = 'Adicione a foto do interior.';
 
@@ -175,24 +240,33 @@ export default function App() {
     const interiorCount = foto2 ? 1 : 0;
     const earnedPoints =
       exteriorCount * POINTS_EXTERIOR + interiorCount * POINTS_INTERIOR;
+    const recordId = `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    const newRecord: CleaningSubmission = {
-      id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
-      placa,
-      nome: nome.trim(),
-      exteriorCount,
-      interiorCount,
-      createdAt: now.toISOString(),
-    };
+    setSubmitting(true);
+    try {
+      await setDoc(doc(db, 'submissions', recordId), {
+        placa: cleanPlaca,
+        nome: cleanNome,
+        exteriorCount,
+        interiorCount,
+        createdAt: serverTimestamp(),
+      });
 
-    setSubmissions((prev) => [newRecord, ...prev]);
-
-    setSubmitted({
-      placa,
-      nome: nome.trim(),
-      points: earnedPoints,
-      timestamp: formattedTime,
-    });
+      setSubmitted({
+        placa: cleanPlaca,
+        nome: cleanNome,
+        points: earnedPoints,
+        timestamp: formattedTime,
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        OperationType.CREATE,
+        `submissions/${recordId}`,
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
@@ -204,38 +278,69 @@ export default function App() {
     setSubmitted(null);
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     if (!isAdmin) return;
-    setSubmissions([]);
-    setSubmitted(null);
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'submissions'), limit(500)),
+      );
+      if (!snap.empty) {
+        const batch = writeBatch(db);
+        snap.docs.forEach((docSnap) => {
+          batch.delete(docSnap.ref);
+        });
+        await batch.commit();
+      }
+      setSubmitted(null);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'submissions');
+    }
   };
 
-  const handleDeleteSubmission = (id: string) => {
+  const handleDeleteSubmission = async (id: string) => {
     if (!isAdmin) return;
-    setSubmissions((prev) => prev.filter((item) => item.id !== id));
+    try {
+      await deleteDoc(doc(db, 'submissions', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `submissions/${id}`);
+    }
   };
 
-  const handleAddPlaca = (e: FormEvent<HTMLFormElement>) => {
+  const handleAddPlaca = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!isAdmin) return;
     const formatted = newPlaca.trim().toUpperCase();
-    if (formatted.length < 7) {
-      setPlacaError('Informe uma placa válida (ex: ABC-1D23).');
+    if (!PLATE_REGEX.test(formatted)) {
+      setPlacaError(
+        'Informe uma placa válida de 7 a 10 caracteres (ex: NPR2601 ou ABC-1D23).',
+      );
       return;
     }
     if (placas.includes(formatted)) {
       setPlacaError('Esta placa já está cadastrada.');
       return;
     }
-    setPlacas((prev) => [...prev, formatted]);
-    setNewPlaca('');
-    setPlacaError('');
+
+    try {
+      await setDoc(doc(db, 'plates', formatted), {
+        placa: formatted,
+        createdAt: serverTimestamp(),
+      });
+      setNewPlaca('');
+      setPlacaError('');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `plates/${formatted}`);
+    }
   };
 
-  const handleRemovePlaca = (target: string) => {
+  const handleRemovePlaca = async (target: string) => {
     if (!isAdmin || placas.length <= 1) return;
-    setPlacas((prev) => prev.filter((p) => p !== target));
-    if (placa === target) setPlaca('');
+    try {
+      await deleteDoc(doc(db, 'plates', target));
+      if (placa === target) setPlaca('');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `plates/${target}`);
+    }
   };
 
   return (
@@ -481,10 +586,13 @@ export default function App() {
 
                 <button
                   type="submit"
-                  className="mt-4 flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-[8px] border-0 bg-[#0a4fa8] text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-[#083f86] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0a4fa8]/35 sm:mt-[22px]"
+                  disabled={submitting}
+                  className="mt-4 flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-[8px] border-0 bg-[#0a4fa8] text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-[#083f86] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0a4fa8]/35 sm:mt-[22px]"
                 >
                   <CheckIcon className="h-[22px] w-[22px]" />
-                  <span>Enviar Comprovação</span>
+                  <span>
+                    {submitting ? 'Enviando...' : 'Enviar Comprovação'}
+                  </span>
                 </button>
 
                 {submitted && (

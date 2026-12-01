@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net — default deny for all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable validation primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidPlateCode(code) {
+      return code is string && code.size() >= 7 && code.size() <= 10 && code.matches('^[A-Z0-9\\-]{7,10}$');
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll(['placa', 'nome', 'exteriorCount', 'interiorCount', 'createdAt']) &&
+        data.keys().hasOnly(['placa', 'nome', 'exteriorCount', 'interiorCount', 'createdAt']) &&
+        isValidPlateCode(data.placa) &&
+        data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 100 &&
+        data.exteriorCount is int && data.exteriorCount >= 0 && data.exteriorCount <= 1 &&
+        data.interiorCount is int && data.interiorCount >= 0 && data.interiorCount <= 1 &&
+        (data.exteriorCount + data.interiorCount) >= 1 &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidFleetPlate(data, plateId) {
+      return data.keys().hasAll(['placa', 'createdAt']) &&
+        data.keys().hasOnly(['placa', 'createdAt']) &&
+        isValidPlateCode(data.placa) &&
+        data.placa == plateId &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // Connection health check endpoint used by testConnection()
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Driver 5S cleaning proof submissions
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId);
+      allow list: if request.query.limit != null && request.query.limit <= 500;
+      allow create: if isValidId(submissionId) && isValidSubmission(incoming());
+      allow update: if false;
+      allow delete: if isValidId(submissionId) && resource != null;
+    }
+
+    // Fleet plates catalog
+    match /plates/{plateId} {
+      allow get: if isValidId(plateId);
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+      allow create: if isValidId(plateId) && isValidFleetPlate(incoming(), plateId);
+      allow update: if false;
+      allow delete: if isValidId(plateId) && resource != null;
+    }
+  }
+}
