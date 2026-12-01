@@ -8,6 +8,7 @@ import {
 } from './components/Icons';
 import {PhotoDropzone} from './components/PhotoDropzone';
 import {DriverRanking} from './components/DriverRanking';
+import {ManagerDashboard} from './components/ManagerDashboard';
 import {LoginScreen} from './components/LoginScreen';
 import {type AuthSession} from './utils/auth';
 import {DRIVERS} from './data/drivers';
@@ -39,7 +40,7 @@ const DEFAULT_PLACAS = [
 const STORAGE_KEY = 'limpeza_veiculo_registros_v1';
 const PLACAS_STORAGE_KEY = 'limpeza_veiculo_placas_v2';
 
-type ActiveTab = 'form' | 'ranking';
+type ActiveTab = 'dashboard' | 'form' | 'ranking';
 
 interface FormErrors {
   placa?: string;
@@ -98,6 +99,7 @@ export default function App() {
     loadStoredSubmissions(),
   );
   const [placas, setPlacas] = useState<string[]>(() => loadStoredPlacas());
+  const [showPlatesManager, setShowPlatesManager] = useState(false);
   const [newPlaca, setNewPlaca] = useState('');
   const [placaError, setPlacaError] = useState('');
 
@@ -138,7 +140,7 @@ export default function App() {
 
   const handleLogin = (nextSession: AuthSession) => {
     setSession(nextSession);
-    setActiveTab('form');
+    setActiveTab(nextSession.role === 'admin' ? 'dashboard' : 'form');
     setSubmitted(null);
   };
 
@@ -146,6 +148,7 @@ export default function App() {
     setSession(null);
     setActiveTab('form');
     setSubmitted(null);
+    setShowPlatesManager(false);
     setPlacaError('');
   };
 
@@ -207,6 +210,11 @@ export default function App() {
     setSubmitted(null);
   };
 
+  const handleDeleteSubmission = (id: string) => {
+    if (!isAdmin) return;
+    setSubmissions((prev) => prev.filter((item) => item.id !== id));
+  };
+
   const handleAddPlaca = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!isAdmin) return;
@@ -232,7 +240,14 @@ export default function App() {
 
   return (
     <main className="flex min-h-dvh justify-center bg-[#f4f6fb] px-2.5 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] text-[#14203a] sm:px-4 sm:py-6">
-      <div className="w-full max-w-[700px] self-start rounded-[14px] bg-[#eef2f9] p-1.5 shadow-[0_6px_24px_rgba(20,40,90,0.10)] sm:rounded-[18px] sm:p-2">
+      <div
+        className={[
+          'w-full self-start rounded-[14px] bg-[#eef2f9] p-1.5 shadow-[0_6px_24px_rgba(20,40,90,0.10)] transition-[max-width] duration-200 sm:rounded-[18px] sm:p-2',
+          activeTab === 'dashboard' && isAdmin
+            ? 'max-w-[960px]'
+            : 'max-w-[700px]',
+        ].join(' ')}
+      >
         <header className="flex items-center rounded-[10px] bg-[#0b3d7a] px-4 py-3.5 text-white sm:rounded-[12px] sm:px-6 sm:py-[18px]">
           <div className="min-w-0">
             <p className="m-0 text-[11.5px] font-semibold tracking-[0.02em] text-white/85 sm:text-[12px]">
@@ -242,9 +257,11 @@ export default function App() {
               Comprovação de Limpeza do Veículo
             </h1>
             <p className="mt-0.5 mb-0 text-[12.5px] opacity-90 sm:text-[13px]">
-              {session
-                ? 'Preencha as informações e anexe as fotos solicitadas'
-                : 'Escolha o acesso de motorista ou entre como gestor'}
+              {!session
+                ? 'Escolha o acesso de motorista ou entre como gestor'
+                : isAdmin && activeTab === 'dashboard'
+                  ? 'Painel gerencial com os indicadores enviados pelos motoristas'
+                  : 'Preencha as informações e anexe as fotos solicitadas'}
             </p>
           </div>
         </header>
@@ -278,8 +295,28 @@ export default function App() {
 
             <nav
               aria-label="Navegação principal"
-              className="mt-1.5 grid grid-cols-2 gap-1 rounded-[10px] bg-[#dfe6f3] p-1 sm:mt-2"
+              className={[
+                'mt-1.5 grid gap-1 rounded-[10px] bg-[#dfe6f3] p-1 sm:mt-2',
+                isAdmin ? 'grid-cols-3' : 'grid-cols-2',
+              ].join(' ')}
             >
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('dashboard')}
+                  aria-pressed={activeTab === 'dashboard'}
+                  className={[
+                    'min-h-[44px] sm:min-h-[38px] cursor-pointer rounded-[8px] px-2 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 sm:px-3 sm:text-[13.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4fa8]',
+                    activeTab === 'dashboard'
+                      ? 'bg-white text-[#0b3d7a] shadow-xs'
+                      : 'text-[#425470] hover:text-[#14203a]',
+                  ].join(' ')}
+                >
+                  <span className="sm:hidden">Dashboard</span>
+                  <span className="hidden sm:inline">Dashboard Gestor</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setActiveTab('form')}
@@ -317,7 +354,14 @@ export default function App() {
               </button>
             </nav>
 
-            {activeTab === 'form' ? (
+            {activeTab === 'dashboard' && isAdmin ? (
+              <ManagerDashboard
+                submissions={submissions}
+                placas={placas}
+                onDeleteSubmission={handleDeleteSubmission}
+                onGoToForm={() => setActiveTab('form')}
+              />
+            ) : activeTab === 'form' ? (
               <form
                 onSubmit={handleSubmit}
                 noValidate
@@ -485,65 +529,83 @@ export default function App() {
                 />
 
                 {isAdmin && (
-                  <section className="mt-2.5 rounded-[10px] bg-white px-3.5 pt-4 pb-5 sm:mt-3 sm:rounded-[12px] sm:px-[18px]">
-                    <h3 className="text-[15px] font-bold text-[#14203a]">
-                      Placas Cadastradas
-                    </h3>
-                    <p className="mt-0.5 text-[12.5px] text-[#6b7a90]">
-                      Adicione ou remova placas disponíveis para os motoristas.
-                    </p>
-
-                    <form
-                      onSubmit={handleAddPlaca}
-                      className="mt-3 flex flex-col gap-2 sm:flex-row"
+                  <section className="mt-2.5 rounded-[10px] bg-white px-3.5 py-3 sm:mt-3 sm:rounded-[12px] sm:px-[18px]">
+                    <button
+                      type="button"
+                      onClick={() => setShowPlatesManager((prev) => !prev)}
+                      aria-expanded={showPlatesManager}
+                      className="flex min-h-[44px] sm:min-h-[36px] w-full cursor-pointer items-center justify-between gap-2 text-left text-[14px] font-bold text-[#14203a] transition-colors hover:text-[#0b3d7a]"
                     >
-                      <input
-                        type="text"
-                        value={newPlaca}
-                        onChange={(e) => {
-                          setNewPlaca(e.target.value);
-                          setPlacaError('');
-                        }}
-                        placeholder="Nova placa (ex: JKL-2M34)"
-                        aria-label="Nova placa"
-                        className="h-[44px] flex-1 rounded-[8px] border border-[#cfd8e6] bg-white px-3.5 text-[16px] uppercase text-[#14203a] outline-none transition-[border-color,box-shadow] placeholder:normal-case placeholder:text-[#8a96a8] sm:h-[38px] sm:text-[13.5px] focus:border-[#0a4fa8] focus:shadow-[0_0_0_3px_rgba(10,79,168,0.15)]"
+                      <span className="tabular-nums">
+                        Gerenciar Placas ({placas.length})
+                      </span>
+                      <ChevronDownIcon
+                        className={[
+                          'h-4 w-4 shrink-0 text-[#51627a] transition-transform duration-200',
+                          showPlatesManager ? 'rotate-180' : '',
+                        ].join(' ')}
                       />
-                      <button
-                        type="submit"
-                        className="min-h-[44px] sm:min-h-[38px] cursor-pointer rounded-[8px] bg-[#0a4fa8] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#083f86] whitespace-nowrap shrink-0"
-                      >
-                        Adicionar placa
-                      </button>
-                    </form>
-                    {placaError && (
-                      <div
-                        className="mt-1.5 text-[12.5px] text-[#e0262d]"
-                        role="alert"
-                      >
-                        {placaError}
+                    </button>
+
+                    {showPlatesManager && (
+                      <div className="mt-3 border-t border-[#eef2f8] pt-3 pb-2">
+                        <p className="text-[12.5px] text-[#6b7a90]">
+                          Adicione ou remova placas disponíveis para os motoristas.
+                        </p>
+
+                        <form
+                          onSubmit={handleAddPlaca}
+                          className="mt-3 flex flex-col gap-2 sm:flex-row"
+                        >
+                          <input
+                            type="text"
+                            value={newPlaca}
+                            onChange={(e) => {
+                              setNewPlaca(e.target.value);
+                              setPlacaError('');
+                            }}
+                            placeholder="Nova placa (ex: NPR2601)"
+                            aria-label="Nova placa"
+                            className="h-[44px] flex-1 rounded-[8px] border border-[#cfd8e6] bg-white px-3.5 text-[16px] uppercase text-[#14203a] outline-none transition-[border-color,box-shadow] placeholder:normal-case placeholder:text-[#8a96a8] sm:h-[38px] sm:text-[13.5px] focus:border-[#0a4fa8] focus:shadow-[0_0_0_3px_rgba(10,79,168,0.15)]"
+                          />
+                          <button
+                            type="submit"
+                            className="min-h-[44px] sm:min-h-[38px] cursor-pointer rounded-[8px] bg-[#0a4fa8] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#083f86] whitespace-nowrap shrink-0"
+                          >
+                            Adicionar placa
+                          </button>
+                        </form>
+                        {placaError && (
+                          <div
+                            className="mt-1.5 text-[12.5px] text-[#e0262d]"
+                            role="alert"
+                          >
+                            {placaError}
+                          </div>
+                        )}
+
+                        <ul className="mt-3 divide-y divide-[#eef2f8]">
+                          {placas.map((item) => (
+                            <li
+                              key={item}
+                              className="flex items-center justify-between py-2 text-[13.5px]"
+                            >
+                              <span className="font-semibold text-[#14203a] tabular-nums">
+                                {item}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemovePlaca(item)}
+                                disabled={placas.length <= 1}
+                                className="min-h-[44px] sm:min-h-[34px] cursor-pointer rounded-md px-3 sm:px-2.5 text-[13px] sm:text-[12.5px] font-semibold text-[#e0262d] transition-colors hover:bg-[#fdecec] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap shrink-0"
+                              >
+                                Remover
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     )}
-
-                    <ul className="mt-3 divide-y divide-[#eef2f8]">
-                      {placas.map((item) => (
-                        <li
-                          key={item}
-                          className="flex items-center justify-between py-2 text-[13.5px]"
-                        >
-                          <span className="font-semibold text-[#14203a] tabular-nums">
-                            {item}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePlaca(item)}
-                            disabled={placas.length <= 1}
-                            className="min-h-[44px] sm:min-h-[34px] cursor-pointer rounded-md px-3 sm:px-2.5 text-[13px] sm:text-[12.5px] font-semibold text-[#e0262d] transition-colors hover:bg-[#fdecec] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap shrink-0"
-                          >
-                            Remover
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
                   </section>
                 )}
               </>
