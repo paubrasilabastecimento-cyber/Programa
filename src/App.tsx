@@ -5,6 +5,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -25,6 +26,7 @@ import {DriverRanking} from './components/DriverRanking';
 import {ManagerDashboard} from './components/ManagerDashboard';
 import {LoginScreen} from './components/LoginScreen';
 import {db, handleFirestoreError, OperationType} from './firebase';
+import {compressImageToDataUrl} from './utils/imageCompression';
 import {type AuthSession} from './utils/auth';
 import {DRIVERS} from './data/drivers';
 import {
@@ -54,6 +56,30 @@ const DEFAULT_PLACAS = [
 ] as const;
 
 const PLATE_REGEX = /^[A-Z0-9-]{7,10}$/;
+
+const BRAZIL_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function getBrazilDateKey(dateInput: Date | string): string {
+  const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(date.getTime())) return '';
+  return BRAZIL_DATE_FORMATTER.format(date);
+}
+
+function getDriverDailyKey(driverName: string): string {
+  const clean = driverName.trim().toLocaleLowerCase('pt-BR');
+  const match = DRIVERS.find(
+    (d) =>
+      d.nomeAbreviado.toLocaleLowerCase('pt-BR') === clean ||
+      d.nome.toLocaleLowerCase('pt-BR') === clean,
+  );
+  if (match) return match.cod;
+  return clean.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'driver';
+}
 
 type ActiveTab = 'dashboard' | 'form' | 'ranking';
 
@@ -185,6 +211,19 @@ export default function App() {
 
   const driversCount = buildDriverRanking(submissions).length;
   const isAdmin = session?.role === 'admin';
+  const todayKey = getBrazilDateKey(new Date());
+  const selectedDriverTodaySubmission = nome.trim()
+    ? (submissions.find((item) => {
+        const sameDriver =
+          item.nome.trim().toLocaleLowerCase('pt-BR') ===
+          nome.trim().toLocaleLowerCase('pt-BR');
+        if (!sameDriver) return false;
+        return (
+          getBrazilDateKey(item.createdAt) === todayKey ||
+          item.id.startsWith(`${todayKey}_`)
+        );
+      }) ?? null)
+    : null;
 
   const clearError = (field: keyof FormErrors) => {
     setErrors((prev) => {
@@ -227,6 +266,11 @@ export default function App() {
     if (!foto1) nextErrors.foto1 = 'Adicione a foto do veículo.';
     if (!foto2) nextErrors.foto2 = 'Adicione a foto do interior.';
 
+    if (!nextErrors.nome && selectedDriverTodaySubmission) {
+      nextErrors.nome =
+        'Este motorista já enviou a comprovação de hoje (1 envio por dia).';
+    }
+
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -240,17 +284,50 @@ export default function App() {
     const interiorCount = foto2 ? 1 : 0;
     const earnedPoints =
       exteriorCount * POINTS_EXTERIOR + interiorCount * POINTS_INTERIOR;
-    const recordId = `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
+    const currentDayKey = getBrazilDateKey(now);
+    const recordId = `${currentDayKey}_${getDriverDailyKey(cleanNome)}`;
 
     setSubmitting(true);
     try {
-      await setDoc(doc(db, 'submissions', recordId), {
+      const existingDoc = await getDoc(doc(db, 'submissions', recordId));
+      if (existingDoc.exists()) {
+        setErrors({
+          nome: 'Este motorista já enviou a comprovação de hoje (1 envio por dia).',
+        });
+        return;
+      }
+
+      let exteriorPhoto: string;
+      let interiorPhoto: string;
+      try {
+        [exteriorPhoto, interiorPhoto] = await Promise.all([
+          compressImageToDataUrl(foto1!),
+          compressImageToDataUrl(foto2!),
+        ]);
+      } catch (imgError) {
+        const msg =
+          imgError instanceof Error
+            ? imgError.message
+            : 'Erro ao processar uma das imagens.';
+        setErrors({foto1: msg});
+        return;
+      }
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'submissions', recordId), {
         placa: cleanPlaca,
         nome: cleanNome,
         exteriorCount,
         interiorCount,
         createdAt: serverTimestamp(),
       });
+      batch.set(doc(db, 'submission_photos', recordId), {
+        submissionId: recordId,
+        exteriorPhoto,
+        interiorPhoto,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
 
       setPlaca('');
       setNome('');
@@ -264,6 +341,17 @@ export default function App() {
         timestamp: formattedTime,
       });
     } catch (error) {
+      try {
+        const conflictCheck = await getDoc(doc(db, 'submissions', recordId));
+        if (conflictCheck.exists()) {
+          setErrors({
+            nome: 'Este motorista já enviou a comprovação de hoje (1 envio por dia).',
+          });
+          return;
+        }
+      } catch {
+        // Fall through to handleFirestoreError
+      }
       handleFirestoreError(
         error,
         OperationType.CREATE,
@@ -290,9 +378,21 @@ export default function App() {
         query(collection(db, 'submissions'), limit(500)),
       );
       if (!snap.empty) {
+        const photoChecks = await Promise.all(
+          snap.docs.map(async (docSnap) => {
+            const photoSnap = await getDoc(
+              doc(db, 'submission_photos', docSnap.id),
+            );
+            return photoSnap.exists() ? photoSnap.ref : null;
+          }),
+        );
+
         const batch = writeBatch(db);
         snap.docs.forEach((docSnap) => {
           batch.delete(docSnap.ref);
+        });
+        photoChecks.forEach((ref) => {
+          if (ref) batch.delete(ref);
         });
         await batch.commit();
       }
@@ -305,7 +405,14 @@ export default function App() {
   const handleDeleteSubmission = async (id: string) => {
     if (!isAdmin) return;
     try {
-      await deleteDoc(doc(db, 'submissions', id));
+      const photoRef = doc(db, 'submission_photos', id);
+      const photoSnap = await getDoc(photoRef);
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'submissions', id));
+      if (photoSnap.exists()) {
+        batch.delete(photoRef);
+      }
+      await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `submissions/${id}`);
     }
@@ -587,9 +694,32 @@ export default function App() {
                   />
                 </div>
 
+                {selectedDriverTodaySubmission && (
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-[8px] border border-[#f2d08a] bg-[#fff8e6] px-3.5 py-2.5 text-[13px] font-medium text-[#8a5200]"
+                  >
+                    <strong>{selectedDriverTodaySubmission.nome}</strong> já
+                    enviou a comprovação de hoje (
+                    <span className="tabular-nums">
+                      {selectedDriverTodaySubmission.placa}
+                    </span>{' '}
+                    às{' '}
+                    <span className="tabular-nums">
+                      {new Date(
+                        selectedDriverTodaySubmission.createdAt,
+                      ).toLocaleTimeString('pt-BR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                    ). Cada motorista pode enviar apenas 1 vez por dia.
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || Boolean(selectedDriverTodaySubmission)}
                   className="mt-4 flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-[8px] border-0 bg-[#0a4fa8] text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-[#083f86] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0a4fa8]/35 sm:mt-[22px]"
                 >
                   <CheckIcon className="h-[22px] w-[22px]" />

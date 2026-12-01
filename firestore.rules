@@ -20,6 +20,13 @@ service cloud.firestore {
       return code is string && code.size() >= 7 && code.size() <= 10 && code.matches('^[A-Z0-9\\-]{7,10}$');
     }
 
+    function isValidPhotoDataUrl(val) {
+      return val is string &&
+        val.size() >= 20 &&
+        val.size() <= 350000 &&
+        val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$');
+    }
+
     function isValidSubmission(data) {
       return data.keys().hasAll(['placa', 'nome', 'exteriorCount', 'interiorCount', 'createdAt']) &&
         data.keys().hasOnly(['placa', 'nome', 'exteriorCount', 'interiorCount', 'createdAt']) &&
@@ -28,6 +35,15 @@ service cloud.firestore {
         data.exteriorCount is int && data.exteriorCount >= 0 && data.exteriorCount <= 1 &&
         data.interiorCount is int && data.interiorCount >= 0 && data.interiorCount <= 1 &&
         (data.exteriorCount + data.interiorCount) >= 1 &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidSubmissionPhotos(data, submissionId) {
+      return data.keys().hasAll(['submissionId', 'exteriorPhoto', 'interiorPhoto', 'createdAt']) &&
+        data.keys().hasOnly(['submissionId', 'exteriorPhoto', 'interiorPhoto', 'createdAt']) &&
+        data.submissionId == submissionId &&
+        isValidPhotoDataUrl(data.exteriorPhoto) &&
+        isValidPhotoDataUrl(data.interiorPhoto) &&
         data.createdAt is timestamp && data.createdAt == request.time;
     }
 
@@ -50,6 +66,17 @@ service cloud.firestore {
       allow get: if isValidId(submissionId);
       allow list: if request.query.limit != null && request.query.limit <= 500;
       allow create: if isValidId(submissionId) && isValidSubmission(incoming());
+      allow update: if false;
+      allow delete: if isValidId(submissionId) && resource != null;
+    }
+
+    // Compressed cleaning proof photos linked atomically to submissions
+    match /submission_photos/{submissionId} {
+      allow get: if isValidId(submissionId);
+      allow list: if false;
+      allow create: if isValidId(submissionId) &&
+        isValidSubmissionPhotos(incoming(), submissionId) &&
+        existsAfter(/databases/$(database)/documents/submissions/$(submissionId));
       allow update: if false;
       allow delete: if isValidId(submissionId) && resource != null;
     }

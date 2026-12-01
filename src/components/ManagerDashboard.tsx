@@ -1,11 +1,15 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {doc, getDoc} from 'firebase/firestore';
 import {
   BarChart3,
+  Camera,
   Download,
   Search,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
+import {db, handleFirestoreError, OperationType} from '../firebase';
 import {DRIVERS} from '../data/drivers';
 import {
   POINTS_EXTERIOR,
@@ -13,6 +17,11 @@ import {
   type CleaningSubmission,
   buildDriverRanking,
 } from '../types/cleaning';
+
+interface SubmissionPhotoSet {
+  exteriorPhoto: string;
+  interiorPhoto: string;
+}
 
 interface ManagerDashboardProps {
   submissions: CleaningSubmission[];
@@ -40,6 +49,63 @@ export function ManagerDashboard({
   const [period, setPeriod] = useState<PeriodFilter>('all');
   const [query, setQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [viewingSubmission, setViewingSubmission] =
+    useState<CleaningSubmission | null>(null);
+  const [loadingPhotos, setLoadingPhotos] = useState(false);
+  const [activePhotos, setActivePhotos] =
+    useState<SubmissionPhotoSet | null>(null);
+  const photoCacheRef = useRef<Map<string, SubmissionPhotoSet | null>>(
+    new Map(),
+  );
+
+  useEffect(() => {
+    if (!viewingSubmission) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setViewingSubmission(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [viewingSubmission]);
+
+  const handleOpenPhotos = async (item: CleaningSubmission) => {
+    setViewingSubmission(item);
+
+    if (photoCacheRef.current.has(item.id)) {
+      setActivePhotos(photoCacheRef.current.get(item.id) ?? null);
+      setLoadingPhotos(false);
+      return;
+    }
+
+    setActivePhotos(null);
+    setLoadingPhotos(true);
+    try {
+      const snap = await getDoc(doc(db, 'submission_photos', item.id));
+      if (snap.exists()) {
+        const data = snap.data();
+        const photoSet: SubmissionPhotoSet = {
+          exteriorPhoto:
+            typeof data.exteriorPhoto === 'string' ? data.exteriorPhoto : '',
+          interiorPhoto:
+            typeof data.interiorPhoto === 'string' ? data.interiorPhoto : '',
+        };
+        photoCacheRef.current.set(item.id, photoSet);
+        setActivePhotos(photoSet);
+      } else {
+        photoCacheRef.current.set(item.id, null);
+        setActivePhotos(null);
+      }
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        OperationType.GET,
+        `submission_photos/${item.id}`,
+      );
+    } finally {
+      setLoadingPhotos(false);
+    }
+  };
 
   const filteredSubmissions = useMemo(() => {
     const now = new Date();
@@ -491,7 +557,17 @@ export function ManagerDashboard({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 self-end sm:self-center">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 self-end sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPhotos(item)}
+                      aria-label={`Ver fotos de ${item.nome}`}
+                      className="inline-flex min-h-[40px] sm:min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#bfd1ee] bg-[#f4f8ff] px-2.5 text-[12px] font-semibold text-[#0b3d7a] transition-colors hover:border-[#0a4fa8] hover:bg-[#e6f0ff] whitespace-nowrap shrink-0"
+                    >
+                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Ver fotos</span>
+                    </button>
+
                     {!isConfirming ? (
                       <button
                         type="button"
@@ -507,6 +583,7 @@ export function ManagerDashboard({
                         <button
                           type="button"
                           onClick={() => {
+                            photoCacheRef.current.delete(item.id);
                             onDeleteSubmission(item.id);
                             setConfirmDeleteId(null);
                           }}
@@ -530,6 +607,110 @@ export function ManagerDashboard({
           </ul>
         )}
       </section>
+
+      {viewingSubmission && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-fotos-titulo"
+          onClick={() => setViewingSubmission(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92dvh] w-full max-w-[920px] overflow-y-auto rounded-[14px] bg-white p-4 shadow-[0_12px_40px_rgba(10,20,50,0.3)] sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#e4eaf3] pb-3">
+              <div className="min-w-0">
+                <h3
+                  id="modal-fotos-titulo"
+                  className="text-[16px] font-bold text-[#14203a] sm:text-[18px]"
+                >
+                  {viewingSubmission.nome}{' '}
+                  <span className="text-[#0b3d7a] tabular-nums">
+                    · {viewingSubmission.placa}
+                  </span>
+                </h3>
+                <p className="mt-0.5 text-[12.5px] text-[#6b7a90] tabular-nums">
+                  Enviado em {formatDateTime(viewingSubmission.createdAt)} ·{' '}
+                  {viewingSubmission.exteriorCount * POINTS_EXTERIOR +
+                    viewingSubmission.interiorCount * POINTS_INTERIOR}{' '}
+                  pts
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingSubmission(null)}
+                aria-label="Fechar visualização das fotos"
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border border-[#cfd8e6] bg-white text-[#51627a] transition-colors hover:border-[#0a4fa8] hover:text-[#14203a]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {loadingPhotos ? (
+              <div className="py-12 text-center text-[14px] font-medium text-[#51627a]">
+                Carregando fotos enviadas...
+              </div>
+            ) : !activePhotos ||
+              (!activePhotos.exteriorPhoto && !activePhotos.interiorPhoto) ? (
+              <div className="py-10 text-center text-[13.5px] text-[#6b7a90]">
+                Fotos não disponíveis para este registro anterior. Novos envios
+                já salvam automaticamente as duas imagens para visualização do
+                gestor.
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                {activePhotos.exteriorPhoto && (
+                  <div className="rounded-[10px] border border-[#e4eaf3] bg-[#f8faff] p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-bold text-[#14203a]">
+                        Veículo Completo (Lavado)
+                      </span>
+                      <a
+                        href={activePhotos.exteriorPhoto}
+                        download={`${viewingSubmission.placa}-${viewingSubmission.nome}-exterior.jpg`}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-[6px] border border-[#cfd8e6] bg-white px-2.5 text-[12px] font-semibold text-[#0b3d7a] hover:border-[#0a4fa8]"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Baixar</span>
+                      </a>
+                    </div>
+                    <img
+                      src={activePhotos.exteriorPhoto}
+                      alt={`Foto externa do veículo ${viewingSubmission.placa} enviada por ${viewingSubmission.nome}`}
+                      className="max-h-[52vh] w-full rounded-[8px] bg-white object-contain"
+                    />
+                  </div>
+                )}
+
+                {activePhotos.interiorPhoto && (
+                  <div className="rounded-[10px] border border-[#e4eaf3] bg-[#f8faff] p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-bold text-[#14203a]">
+                        Interior do Veículo (Limpo)
+                      </span>
+                      <a
+                        href={activePhotos.interiorPhoto}
+                        download={`${viewingSubmission.placa}-${viewingSubmission.nome}-interior.jpg`}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-[6px] border border-[#cfd8e6] bg-white px-2.5 text-[12px] font-semibold text-[#0b3d7a] hover:border-[#0a4fa8]"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Baixar</span>
+                      </a>
+                    </div>
+                    <img
+                      src={activePhotos.interiorPhoto}
+                      alt={`Foto interna do veículo ${viewingSubmission.placa} enviada por ${viewingSubmission.nome}`}
+                      className="max-h-[52vh] w-full rounded-[8px] bg-white object-contain"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

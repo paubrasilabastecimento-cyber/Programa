@@ -40,6 +40,45 @@
         "createdAt"
       ]
     },
+    "SubmissionPhotos": {
+      "title": "SubmissionPhotos",
+      "description": "Fotos comprimidas do exterior e interior vinculadas a uma comprovação de limpeza",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID da comprovação vinculada"
+        },
+        "exteriorPhoto": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 350000,
+          "pattern": "^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$",
+          "description": "Foto comprimida do exterior em Data URL"
+        },
+        "interiorPhoto": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 350000,
+          "pattern": "^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$",
+          "description": "Foto comprimida do interior em Data URL"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor no momento do registro"
+        }
+      },
+      "required": [
+        "submissionId",
+        "exteriorPhoto",
+        "interiorPhoto",
+        "createdAt"
+      ]
+    },
     "FleetPlate": {
       "title": "FleetPlate",
       "description": "Placa de veículo cadastrada na frota da Pau Brasil Brejo",
@@ -67,6 +106,12 @@
         "$ref": "#/entities/CleaningSubmission"
       },
       "description": "Coleção de comprovações de limpeza enviadas pelos motoristas"
+    },
+    "/submission_photos/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/SubmissionPhotos"
+      },
+      "description": "Fotos comprimidas vinculadas a cada comprovação para visualização do gestor"
     },
     "/plates/{plateId}": {
       "schema": {
