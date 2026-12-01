@@ -1,12 +1,9 @@
 import {useMemo, useState} from 'react';
 import {
   BarChart3,
-  CheckCircle2,
-  Clock,
   Download,
   Search,
   Trash2,
-  Truck,
   Users,
 } from 'lucide-react';
 import {DRIVERS} from '../data/drivers';
@@ -25,7 +22,6 @@ interface ManagerDashboardProps {
 }
 
 type PeriodFilter = 'all' | 'today' | '7d' | '30d';
-type FleetFilter = 'all' | 'cleaned' | 'pending';
 
 function startOfDay(date: Date): number {
   return new Date(
@@ -42,7 +38,6 @@ export function ManagerDashboard({
   onGoToForm,
 }: ManagerDashboardProps) {
   const [period, setPeriod] = useState<PeriodFilter>('all');
-  const [fleetFilter, setFleetFilter] = useState<FleetFilter>('all');
   const [query, setQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -152,52 +147,6 @@ export function ManagerDashboard({
         !activeNames.has(d.nome.toLocaleLowerCase('pt-BR')),
     );
   }, [filteredSubmissions]);
-
-  const fleetStatus = useMemo(() => {
-    const byPlate = new Map<
-      string,
-      {count: number; lastDriver: string; lastDate: string}
-    >();
-
-    for (const item of filteredSubmissions) {
-      const prev = byPlate.get(item.placa);
-      if (!prev) {
-        byPlate.set(item.placa, {
-          count: 1,
-          lastDriver: item.nome,
-          lastDate: item.createdAt,
-        });
-      } else {
-        prev.count += 1;
-        if (item.createdAt >= prev.lastDate) {
-          prev.lastDate = item.createdAt;
-          prev.lastDriver = item.nome;
-        }
-      }
-    }
-
-    const q = query.trim().toLocaleLowerCase('pt-BR');
-
-    return placas
-      .map((placa) => {
-        const info = byPlate.get(placa);
-        return {
-          placa,
-          count: info?.count ?? 0,
-          lastDriver: info?.lastDriver ?? '—',
-          lastDate: info?.lastDate ?? '',
-        };
-      })
-      .filter((row) => {
-        if (fleetFilter === 'cleaned' && row.count === 0) return false;
-        if (fleetFilter === 'pending' && row.count > 0) return false;
-        if (!q) return true;
-        return (
-          row.placa.toLocaleLowerCase('pt-BR').includes(q) ||
-          row.lastDriver.toLocaleLowerCase('pt-BR').includes(q)
-        );
-      });
-  }, [placas, filteredSubmissions, fleetFilter, query]);
 
   const formatDateTime = (iso: string) => {
     if (!iso) return '—';
@@ -499,86 +448,6 @@ export function ManagerDashboard({
           )}
         </section>
       </div>
-
-      <section className="rounded-[10px] bg-white px-3.5 pt-4 pb-4 sm:rounded-[12px] sm:px-5 sm:pt-5">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <Truck className="h-4 w-4 text-[#0b3d7a]" aria-hidden="true" />
-            <div>
-              <h3 className="text-[15px] font-bold text-[#14203a]">
-                Status da Frota ({placas.length} veículos)
-              </h3>
-            </div>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Filtrar status da frota"
-            className="grid grid-cols-3 gap-1 rounded-[8px] bg-[#eef2f9] p-1 sm:inline-flex"
-          >
-            {(
-              [
-                {id: 'all', label: 'Todos'},
-                {id: 'cleaned', label: 'Limpos'},
-                {id: 'pending', label: 'Pendentes'},
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFleetFilter(opt.id)}
-                className={[
-                  'min-h-[38px] sm:min-h-[32px] cursor-pointer rounded-[6px] px-2.5 text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0',
-                  fleetFilter === opt.id
-                    ? 'bg-white text-[#0b3d7a] shadow-xs'
-                    : 'text-[#51627a] hover:text-[#14203a]',
-                ].join(' ')}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {fleetStatus.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-[#6b7a90]">
-            Nenhum veículo encontrado para este filtro.
-          </p>
-        ) : (
-          <div className="mt-3 grid grid-cols-1 divide-y divide-[#eef2f8] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0">
-            {fleetStatus.map((item) => (
-              <div
-                key={item.placa}
-                className="flex items-center justify-between gap-2 border-b border-[#eef2f8] py-2.5 text-[13px]"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-[#14203a] tabular-nums">
-                    {item.placa}
-                  </div>
-                  <div className="truncate text-[11.5px] text-[#6b7a90] tabular-nums">
-                    {item.count > 0
-                      ? `${item.lastDriver} · ${formatDateTime(item.lastDate)}`
-                      : 'Sem limpeza no período'}
-                  </div>
-                </div>
-                <div className="shrink-0 text-right tabular-nums">
-                  {item.count > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#1d6b3c]">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      {item.count} {item.count === 1 ? 'envio' : 'envios'}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#b45309]">
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      Pendente
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
 
       <section className="rounded-[10px] bg-white px-3.5 pt-4 pb-5 sm:rounded-[12px] sm:px-5 sm:pt-5">
         <h3 className="text-[15px] font-bold text-[#14203a]">

@@ -27,6 +27,9 @@ export function PhotoDropzone({
   useEffect(() => {
     if (!file) {
       setPreviewUrl(null);
+      if (inputRef.current) {
+        inputRef.current.value = '';
+      }
       return;
     }
     const url = URL.createObjectURL(file);

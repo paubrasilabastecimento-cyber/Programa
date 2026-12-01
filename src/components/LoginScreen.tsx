@@ -52,36 +52,37 @@ export function LoginScreen({onLogin}: LoginScreenProps) {
 
   return (
     <section className="mt-2.5 rounded-[10px] bg-white px-3 pt-3.5 pb-5 sm:mt-3 sm:rounded-[12px] sm:px-6 sm:pt-6 sm:pb-7">
-      <div className="rounded-[10px] border border-[#d6e2f5] bg-[#f4f8ff] p-3.5 sm:p-5">
-        <h2 className="text-[16px] font-bold text-[#0b3d7a] sm:text-[17px]">
-          Área do Motorista
-        </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-[#425470] sm:text-[13.5px]">
-          Acesso liberado para enviar fotos da limpeza do veículo e acompanhar o
-          ranking de pontuação do Programa 5S.
-        </p>
-        <button
-          type="button"
-          onClick={handleDriverAccess}
-          className="mt-3.5 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#0a4fa8] px-3 text-[14.5px] font-semibold text-white transition-colors hover:bg-[#083f86] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0a4fa8]/35 sm:gap-2.5 sm:px-4 sm:text-[15px]"
-        >
-          <Car className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span className="sm:hidden">Entrar como Motorista</span>
-          <span className="hidden sm:inline">
-            Entrar como Motorista (Acesso Liberado)
+      <div className="md:grid md:grid-cols-2 md:items-start md:gap-8">
+        <div className="rounded-[10px] border border-[#d6e2f5] bg-[#f4f8ff] p-3.5 sm:p-5">
+          <h2 className="text-[16px] font-bold text-[#0b3d7a] sm:text-[17px]">
+            Área do Motorista
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#425470] sm:text-[13.5px]">
+            Acesso liberado para enviar fotos da limpeza do veículo e acompanhar o
+            ranking de pontuação do Programa 5S.
+          </p>
+          <button
+            type="button"
+            onClick={handleDriverAccess}
+            className="mt-3.5 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#0a4fa8] px-3 text-[14.5px] font-semibold text-white transition-colors hover:bg-[#083f86] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0a4fa8]/35 sm:gap-2.5 sm:px-4 sm:text-[15px]"
+          >
+            <Car className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Entrar como Motorista</span>
+            <span className="hidden sm:inline">
+              Entrar como Motorista (Acesso Liberado)
+            </span>
+          </button>
+        </div>
+
+        <div className="my-5 flex items-center gap-3 md:hidden">
+          <div className="h-px flex-1 bg-[#e4eaf3]" aria-hidden="true" />
+          <span className="text-[12px] font-semibold text-[#6b7a90]">
+            ou login administrativo
           </span>
-        </button>
-      </div>
+          <div className="h-px flex-1 bg-[#e4eaf3]" aria-hidden="true" />
+        </div>
 
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-[#e4eaf3]" aria-hidden="true" />
-        <span className="text-[12px] font-semibold text-[#6b7a90]">
-          ou login administrativo
-        </span>
-        <div className="h-px flex-1 bg-[#e4eaf3]" aria-hidden="true" />
-      </div>
-
-      <form onSubmit={handleAdminSubmit} noValidate className="space-y-3.5">
+        <form onSubmit={handleAdminSubmit} noValidate className="space-y-3.5">
         <div>
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-[#0b3d7a]" aria-hidden="true" />
@@ -167,7 +168,8 @@ export function LoginScreen({onLogin}: LoginScreenProps) {
           <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Entrar como Gestor</span>
         </button>
-      </form>
+        </form>
+      </div>
     </section>
   );
 }
