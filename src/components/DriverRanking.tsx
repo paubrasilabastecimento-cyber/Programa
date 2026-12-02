@@ -231,11 +231,11 @@ export function DriverRanking({
                 <tr className="border-b border-[#e4eaf3] text-[12px] font-semibold text-[#6b7a90]">
                   <th className="py-2.5 pr-2 w-10">#</th>
                   <th className="py-2.5 pr-3">Motorista</th>
-                  <th className="py-2.5 px-2 text-right whitespace-nowrap">
-                    Exterior (15)
+                  <th className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums">
+                    Exterior ({POINTS_EXTERIOR})
                   </th>
-                  <th className="py-2.5 px-2 text-right whitespace-nowrap">
-                    Interior (10)
+                  <th className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums">
+                    Interior ({POINTS_INTERIOR})
                   </th>
                   <th className="py-2.5 pl-2 text-right whitespace-nowrap">
                     Pontos

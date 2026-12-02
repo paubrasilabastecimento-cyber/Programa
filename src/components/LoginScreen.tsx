@@ -51,9 +51,9 @@ export function LoginScreen({onLogin}: LoginScreenProps) {
   };
 
   return (
-    <section className="mt-2.5 rounded-[10px] bg-white px-3 pt-3.5 pb-5 sm:mt-3 sm:rounded-[12px] sm:px-6 sm:pt-6 sm:pb-7">
-      <div className="md:grid md:grid-cols-2 md:items-start md:gap-8">
-        <div className="rounded-[10px] border border-[#d6e2f5] bg-[#f4f8ff] p-3.5 sm:p-5">
+    <section className="mx-auto mt-4 w-full max-w-[560px] sm:mt-5">
+      <div className="w-full">
+        <div className="flex flex-col justify-center rounded-[10px] border border-[#d6e2f5] bg-[#f4f8ff] p-3.5 sm:p-5">
           <h2 className="text-[16px] font-bold text-[#0b3d7a] sm:text-[17px]">
             Área do Motorista
           </h2>
@@ -74,7 +74,7 @@ export function LoginScreen({onLogin}: LoginScreenProps) {
           </button>
         </div>
 
-        <div className="my-5 flex items-center gap-3 md:hidden">
+        <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-[#e4eaf3]" aria-hidden="true" />
           <span className="text-[12px] font-semibold text-[#6b7a90]">
             ou login administrativo

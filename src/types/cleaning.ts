@@ -1,5 +1,5 @@
-export const POINTS_EXTERIOR = 15;
-export const POINTS_INTERIOR = 10;
+export const POINTS_EXTERIOR = 10;
+export const POINTS_INTERIOR = 15;
 
 export interface CleaningSubmission {
   id: string;

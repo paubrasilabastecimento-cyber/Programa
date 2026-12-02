@@ -4,6 +4,7 @@ import {CameraPlaceholderIcon} from './Icons';
 interface PhotoDropzoneProps {
   id: string;
   label: string;
+  points?: number;
   icon: ReactNode;
   file: File | null;
   error?: string;
@@ -14,6 +15,7 @@ interface PhotoDropzoneProps {
 export function PhotoDropzone({
   id,
   label,
+  points,
   icon,
   file,
   error,
@@ -100,7 +102,14 @@ export function PhotoDropzone({
       >
         <span className="h-[26px] w-[26px] shrink-0">{icon}</span>
         <span>
-          {label} <span className="text-[#e0262d]">*</span>
+          {label}
+          {points !== undefined && (
+            <span className="font-semibold text-[#0b3d7a] tabular-nums">
+              {' '}
+              · {points} pts
+            </span>
+          )}{' '}
+          <span className="text-[#e0262d]">*</span>
         </span>
       </label>
 
@@ -147,9 +156,15 @@ export function PhotoDropzone({
               <span className="sm:hidden">Toque para tirar ou escolher foto</span>
               <span className="hidden sm:inline">Clique para adicionar uma foto</span>
             </div>
-            <div className="mt-[3px] px-3 text-[11.5px] text-[#6b7a90]">
-              <span className="sm:hidden">Câmera ou galeria do celular</span>
-              <span className="hidden sm:inline">ou arraste o arquivo aqui</span>
+            <div className="mt-[3px] px-3 text-[11.5px] text-[#6b7a90] tabular-nums">
+              <span className="sm:hidden">
+                Câmera ou galeria do celular
+                {points !== undefined ? ` · Vale ${points} pontos` : ''}
+              </span>
+              <span className="hidden sm:inline">
+                ou arraste o arquivo aqui
+                {points !== undefined ? ` · Vale ${points} pontos` : ''}
+              </span>
             </div>
           </>
         )}
